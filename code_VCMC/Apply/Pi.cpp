@@ -9,17 +9,14 @@ using namespace std;
 using namespace arma;
 
 
-class Pi {
-public:
-  double prior_param;
-  vec current_value;
+
   
-  Pi(vec initial_value, double prior_param):
+Pi::Pi(vec initial_value, double prior_param):
     prior_param(prior_param){
     current_value = initial_value;
   };
   
-  void update_current_value(ivec& C_curr, const int C_max, const int S, std::default_random_engine& rng){
+void Pi::update_current_value(ivec& C_curr, const int C_max, const int S, std::default_random_engine& rng){
     double param_dirichlet;
     for(int c = 0; c < C_max; c++){
       param_dirichlet = 0;
@@ -31,4 +28,3 @@ public:
     current_value /= ((double)sum(current_value));
   }
   
-};

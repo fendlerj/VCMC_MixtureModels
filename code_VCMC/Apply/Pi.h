@@ -8,13 +8,13 @@ class Pi {
 public:
   // Member variable
   double prior_param;
-  vec current_value;
+  arma::vec current_value;
 
   // Constructor
-  Pi(vec initial_value, double prior_param);
+  Pi(arma::vec initial_value, double prior_param);
   
   // Member function
-  void update_current_value(ivec& C_curr, const int C_max, const int S, std::default_random_engine& rng);
+  void update_current_value(arma::ivec& C_curr, const int C_max, const int S, std::default_random_engine& rng);
   
 };
 

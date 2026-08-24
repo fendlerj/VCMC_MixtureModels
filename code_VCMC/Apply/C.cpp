@@ -7,13 +7,10 @@ using namespace Rcpp;
 using namespace std;
 using namespace arma;
 
-class Vec_C{
-public:
-  ivec current_value;
-  Vec_C(ivec& initial_value):
+Vec_C::Vec_C(ivec& initial_value):
     current_value(initial_value){};
   
-  void update_current_value(const imat& X, std::vector<P>& vec_p_curr, vec& pi_curr,
+void Vec_C::update_current_value(const imat& X, std::vector<P>& vec_p_curr, vec& pi_curr,
                             const int C_max, std::default_random_engine& rng){
     
     vec vec_log_proba(C_max);
@@ -28,7 +25,7 @@ public:
     }
     
     #pragma omp parallel for default(none) \
-    shared(current_value, pi_curr, vec_p_curr, X, rng_array) \
+    shared(current_value, pi_curr, vec_p_curr, X, rng_array, C_max) \
     schedule(static)
       for (unsigned i = 0; i < current_value.n_elem; i++) {
         arma::vec vec_log_proba(C_max);
@@ -48,4 +45,3 @@ public:
         current_value(i) = sample_one_int(arma::exp(vec_log_proba), rng_array[tid]);
       }
   }
-};

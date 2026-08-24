@@ -7,19 +7,7 @@ using namespace Rcpp;
 using namespace std;
 using namespace arma;
 
-class MCMC{
-public :
-  int n_chain;
-  int n_iter;
-  vector<Chain> list_chain;
-  const imat X;
-  const int C_max;
-  const int S;
-  int seed;
-  int thin;
-  int n_burnin;
-  
-  MCMC(int n_chain, int n_iter, float prior_param_pi, float prior_param_p,
+MCMC::MCMC(int n_chain, int n_iter, float prior_param_pi, float prior_param_p,
        const imat& X, const int C_max, const int S, int seed, int thin,  int n_burnin): 
     n_chain{n_chain}, n_iter{n_iter}, X{X}, C_max{C_max}, S{S}, seed{seed}, thin{thin}, n_burnin{n_burnin}{
       
@@ -50,10 +38,9 @@ public :
       }
     };
   
-  void run_MCMC(){
+void MCMC::run_MCMC(){
     //#pragma omp parallel for num_threads(n_chain)
     for(Chain& chain : list_chain){
       chain.iter_n(X, n_iter, C_max, S);
     }
   };
-};

@@ -9,15 +9,11 @@ using namespace std;
 using namespace arma;
 
 
-class P {
-public:
-  mat current_value;
-  double prior_param;
-  P(mat& initial_value, double prior_param): 
+P::P(mat& initial_value, double prior_param): 
     current_value(initial_value), prior_param(prior_param) {
   };
   
-  void update_current_value(const ivec& X, ivec& C_curr,const int C_max,const int S, std::default_random_engine& rng) {
+void P::update_current_value(const ivec& X, ivec& C_curr,const int C_max,const int S, std::default_random_engine& rng) {
     double param_dirichlet;
     for (int c = 0; c < C_max; c++){
       uvec index = find(C_curr == (c+ 1));
@@ -31,5 +27,4 @@ public:
       current_value.col(c) /= ((double)sum(current_value.col(c)));
     };
   }
-  
-};
+ 

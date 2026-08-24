@@ -11,8 +11,8 @@ public :
   // Member variable
   int n_chain;
   int n_iter;
-  vector<Chain> list_chain;
-  const imat X;
+  std::vector<Chain> list_chain;
+  const arma::imat X;
   const int C_max;
   const int S;
   int seed;
@@ -21,7 +21,7 @@ public :
   
   // Constructor
   MCMC(int n_chain, int n_iter, float prior_param_pi, float prior_param_p,
-       const imat& X, const int C_max, const int S, int seed, int thin,  int n_burnin);
+       const arma::imat& X, const int C_max, const int S, int seed, int thin,  int n_burnin);
   
   // Member function
   void run_MCMC();

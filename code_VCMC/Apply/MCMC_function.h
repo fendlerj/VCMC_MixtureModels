@@ -5,7 +5,6 @@
 #include <random>
 #include"MCMC.h"
 
-// [[Rcpp::export("run_MCMC_function")]]
 Rcpp::List run_MCMC_function(int n_chain, 
                              int n_iter, 
                              double prior_param_pi, 

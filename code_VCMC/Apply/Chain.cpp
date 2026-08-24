@@ -7,23 +7,8 @@ using namespace Rcpp;
 using namespace std;
 using namespace arma;
 
-class Chain{
-public :
-  int n_iter;
-  int n_iter_to_save;
-  int thin;
-  int n_burnin;
-  Pi pi_curr;
-  std::vector<P> vec_p_curr;
-  Vec_C c_curr;
-  
-  mat chain_pi;
-  std::vector<cube> list_chain_p;
-  imat chain_c;
-  
-  std::default_random_engine rng;
-  
-  Chain(int n_iter, vec& pi_init, list<mat>& list_p_init, 
+
+Chain::Chain(int n_iter, vec& pi_init, list<mat>& list_p_init, 
         ivec& c_init, double prior_param_pi,
         double prior_param_p, int seed, int thin, int n_burnin):
     n_iter(n_iter), pi_curr(pi_init, prior_param_pi),
@@ -50,7 +35,7 @@ public :
     chain_c.set_size(c_init.n_rows, n_iter_to_save);
   };
   
-  void iter_1(const imat& X, int iter, const int C_max, const int S){
+void Chain::iter_1(const imat& X, int iter, const int C_max, const int S){
     
     int num_threads = omp_get_max_threads();
     std::vector<std::default_random_engine> rng_array(num_threads);
@@ -62,7 +47,7 @@ public :
     }
     
 #pragma omp parallel for default(none)       \
-    shared(vec_p_curr, X, c_curr, rng_array) \
+    shared(vec_p_curr, X, c_curr, rng_array, C_max, S) \
       schedule(static)
       for (int i = 0; i < vec_p_curr.size(); ++i) {
         // Ensure you use thread-local RNGs here
@@ -88,7 +73,7 @@ public :
     }
   }
   
-  void iter_n(const imat& X, int n_iter, const int C_max, const int S){
+void Chain::iter_n(const imat& X, int n_iter, const int C_max, const int S){
     for (int iter = 0; iter < n_iter; iter++){
       if (iter % 500 == 0){
         cout << "iteration " << iter << endl;
@@ -97,7 +82,7 @@ public :
     };
   }
   
-  friend std::ostream& operator<<(std::ostream& os,  Chain const &chain)
+std::ostream& operator<<(std::ostream& os,  Chain const &chain)
   {
     os << "p_curr : \n";
     //for (P p_curr:chain.list_p_curr){
@@ -116,4 +101,3 @@ public :
     os << "\n";
     return os;
   }
-};

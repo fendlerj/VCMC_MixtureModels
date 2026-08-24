@@ -1,6 +1,3 @@
-sourceCpp("./function_match_shards.cpp")
-
-
 
 ########## Match minimum divergence 
 update.p.star <- function(list.chain.p.star, list.chain.p, mat.permutation, inv.weights){
@@ -199,98 +196,31 @@ match_1_it_Hungarian <- function(list_p_ref, list_p_it_shard, nb_clust_ref, nb_c
   return(Hung_opt$pairs[,2])
 }
 
-match_Hungarian <- function(list_p_ref, res_chain, nb_clust_ref, n_p, n_param, n_iter_last, n_iter_start, K_q){
+match_Hungarian <- function(list_p_ref, res_chain_p, nb_clust_ref, n_p, n_param, 
+                            n_iter_last, n_iter_start, K_q){
   n_iter <- n_iter_last - n_iter_start + 1
   list_matching <- array(rep(0, nb_clust_ref*n_iter), c(nb_clust_ref,n_iter))
   for(it in c(n_iter_start:n_iter_last)){
     list_p_it <- list()
     for (p in c(1:n_p)){
-      list_p_it[[p]] <- res_chain[[p + 1]][,,it]
-      if (is.null(nrow(res_chain[[p + 1]][,,it]))){
-        list_p_it[[p]] <- rbind(list_p_it[[p]], matrix(rep(0, K_q[p] - 1), ncol = max(res_chain[[n_p + 2]][,it])))
+      list_p_it[[p]] <- res_chain_p[[p]][,,it]
+      if (is.null(nrow(res_chain_p[[p]][,,it]))){
+        list_p_it[[p]] <- rbind(list_p_it[[p]], matrix(rep(0, K_q[p] - 1), ncol = dim(res_chain_p[[1]])[2]))
       }
       else {
-        if((nrow(res_chain[[p + 1]][,,it]) < K_q[p]) ) {
-          list_p_it[[p]] <- rbind(list_p_it[[p]], matrix(rep(0, K_q[p] - nrow(res_chain[[p + 1]][,,it])), ncol = ncol(list_p_it[[p]])))
+        if((nrow(res_chain_p[[p]][,,it]) < K_q[p]) ) {
+          list_p_it[[p]] <- rbind(list_p_it[[p]], matrix(rep(0, K_q[p] - nrow(res_chain_p[[p]][,,it])), ncol = ncol(list_p_it[[p]])))
         }
       }  
     }
-    nb_clust_it <- max(res_chain$C[,it])
+    nb_clust_it <- dim(res_chain_p[[1]])[2]
     if(nb_clust_ref < nb_clust_it){
       print("Warning : nb_clust_ref < nb_clust_it for it") 
       print(it)
     }
-    list_matching[,it] <- match_1_it_1_Hungarian(list_p_ref, list_p_it, nb_clust_ref, nb_clust_it, n_param)
+    list_matching[,it] <- match_1_it_Hungarian(list_p_ref, list_p_it, nb_clust_ref, nb_clust_it, n_param)
   }
   return(list_matching)
-}
-
-
-
-# match_Hungarian2 <- function(list_p_ref, res_chain_p, nb_clust_ref, n_p, n_param, n_iter_last, n_iter_start, K_q){
-#   n_iter <- n_iter_last - n_iter_start + 1
-#   list_matching <- array(rep(0, nb_clust_ref*n_iter), c(nb_clust_ref,n_iter))
-#   for(it in c(n_iter_start:n_iter_last)){
-#     list_p_it <- list()
-#     for (p in c(1:n_p)){
-#       list_p_it[[p]] <- res_chain_p[[p]][,,it]
-#       if (is.null(nrow(res_chain_p[[p]][,,it]))){
-#         list_p_it[[p]] <- rbind(list_p_it[[p]], matrix(rep(0, K_q[p] - 1), ncol = dim(res_chain_p[[1]])[2]))
-#       }
-#       else {
-#         if((nrow(res_chain_p[[p]][,,it]) < K_q[p]) ) {
-#           list_p_it[[p]] <- rbind(list_p_it[[p]], matrix(rep(0, K_q[p] - nrow(res_chain_p[[p]][,,it])), ncol = ncol(list_p_it[[p]])))
-#         }
-#       }  
-#     }
-#     nb_clust_it <- dim(res_chain_p[[1]])[2]
-#     if(nb_clust_ref < nb_clust_it){
-#       print("Warning : nb_clust_ref < nb_clust_it for it") 
-#       print(it)
-#     }
-#     list_matching[,it] <- match_1_it_1_Hungarian(list_p_ref, list_p_it, nb_clust_ref, nb_clust_it, n_param)
-#   }
-#   return(list_matching)
-# }
-# 
-
-swap_empty_clusters_it <- function(chain, it, C_max){
-  new_chain <- chain
-  clust <- c()
-  for(c in c(1:C_max)){
-    clust <- c(clust, sum(new_chain$C[, it] == c))
-  }
-  i_first_zero <- 1
-  while((i_first_zero <= C_max) & (clust[i_first_zero] >0)){
-    i_first_zero = i_first_zero + 1
-  }
-  if( i_first_zero < C_max){
-    i_last_pos <- C_max
-    while((i_last_pos >= 1) & (clust[i_last_pos] ==0)){
-      i_last_pos = i_last_pos - 1
-    }
-    while(i_first_zero < i_last_pos){
-      new_chain$C[new_chain$C[,it] == i_last_pos, it] = i_first_zero
-      temp_pi = new_chain$pi[i_first_zero, it]
-      new_chain$pi[i_first_zero, it] = new_chain$pi[i_last_pos, it]
-      new_chain$pi[i_last_pos, it] = temp_pi
-      for(q in c(1:Q)){
-        temp_p <- new_chain[[q+1]][,i_first_zero,it]
-        new_chain[[q+1]][,i_first_zero,it] <- new_chain[[q+1]][,i_last_pos,it]
-        new_chain[[q+1]][,i_last_pos,it] <- temp_p
-      }
-      temp_clust <- clust[i_first_zero]
-      clust[i_first_zero] <- clust[i_last_pos]
-      clust[i_last_pos] <- temp_clust
-      while((i_first_zero <= C_max) & (clust[i_first_zero] >0)){
-        i_first_zero = i_first_zero + 1
-      }
-      while((i_last_pos >= 1) & (clust[i_last_pos] ==0)){
-        i_last_pos = i_last_pos - 1
-      }
-    }
-  }
-  return(new_chain)
 }
 
 

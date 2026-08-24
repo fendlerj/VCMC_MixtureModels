@@ -1,6 +1,8 @@
-#include <RcppArmadillo.h>
+#include "functions_shards_matching.h"
+
 // [[Rcpp::depends(RcppArmadillo)]]
-#include"../Apply/MCMC.h"
+
+
 using namespace Rcpp;
 using namespace arma;
 using namespace std;
@@ -58,7 +60,7 @@ mat compute_cost_matrix_mean_param(mat mean_p_s1, mat mean_p_s2, int C, int n_pa
   return cost_matrix;
 }
 
-/ [[Rcpp::export("compute_P_ij_t_Cpp")]]
+// [[Rcpp::export("compute_P_ij_t_Cpp")]]
 double compute_P_ij_t(int j, arma::vec& X_i, arma::mat& pi_star, std::vector<arma::cube>& p_star, int t){
   int C = pi_star.n_cols ;
   double denom = 0. ;

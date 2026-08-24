@@ -12,7 +12,6 @@ identify.partition.opt <- function(sim_mat, C_max){
   return(pam(1 - as.matrix(sim_mat), k = k_opt, diss = TRUE)$clustering)
 }
 
-
 check_all_modalities <- function(K.q, chain.p, X){
   for(q in c(1:length(chain.p))){
     if(K.q[q] > dim(chain.p[[q]])[1]){
@@ -26,7 +25,6 @@ check_all_modalities <- function(K.q, chain.p, X){
   }
   return(chain.p)
 }
-
 
 post.process.chain.p <- function(K.q, n.iter, n.burnin, step , partition, res, X){
   list.p.post.processed <- list() 
