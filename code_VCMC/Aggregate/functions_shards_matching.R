@@ -149,7 +149,7 @@ match_MD <- function(list.chain.p.postprocessed,
     C_max <- nb.clust.p.star +1
     list.match[[s]] <- match
   }
-  return(list.match)
+  return(lapply(list.match, function(t){t[,2]}))
 }
 
 

@@ -15,13 +15,30 @@ seed <- 1234
 set.seed(seed)
 
 
-source("./code_VCMC/Aggregate/functions_shards_matching.R")
 ###Comment on parallel computation
+
+#Set cores for parallel computation
+num_cores <- detectCores() - 1
+cl <- makeCluster(num_cores)
+registerDoParallel(cl)
 
 #set working directory
 setwd(".")
 
+#load files 
+source("./code_VCMC/Aggregate/functions_shards_matching.R")
+source("./code_VCMC/Aggregate/format_for_VCMC.R")
+source("./code_VCMC/Aggregate/draw_starts_from_LHS.R")
+
+
 path.data <- "./data/"
+path.res.aggregate <- "./res/"
+
+if(!dir.exists(file.path(path.res.aggregate))){
+  dir.create(file.path(path.res.aggregate))
+}
+
+S <- 4 #number of shards
 
 #Step 0: import data
 list.X <- foreach(sh = 1:S,.options.RNG=2)%do%{
@@ -33,16 +50,10 @@ true.C <- foreach(sh = 1:S,.options.RNG=2)%do%{
 }
 
 
-# path.res.MCMC <- paste0("./res_MCMC/")
-# if(!dir.exists(file.path(path.res.MCMC))){
-#   dir.create(file.path(path.res.MCMC))
-# }
-
 
 #Step 1:apply
 
 ##Define MCMC parameters
-S <- 4 #number of shards
 n_chain <- 1 #number of MCMC chains 
 n_iter <- 75000 #total number of MCMC iterations
 n_burnin <- 25000 #number of MCMC iterations to discard (will not be saved in the results)
@@ -110,15 +121,18 @@ estimated.C.hungarian <- foreach(sh = 1:S,.options.RNG=2, .packages = c("Rcpp"),
     local.C <- order(matchings.Hungarian[[sh]])[estimated.partitions[[sh]]]
 }
 
+#table(estimated.C.hungarian, unlist(true.C))
+
 ##Minimum divergence cluster matching
 
 matchings.MD <- match_MD(chains.p.postprocessed, list.X, (n_iter - n_burnin)%/%thin,
                          prior_param_p)
 ###Get final partiton
 estimated.C.MD <- foreach(sh = 1:S,.options.RNG=2, .packages = c("Rcpp"), .combine = c)%do%{
-  local.C <- order(matchings.MD[[sh]][,2])[estimated.partitions[[sh]]]
+  local.C <- order(matchings.MD[[sh]])[estimated.partitions[[sh]]]
 }
 
+#table(estimated.C.MD, unlist(true.C))
 
 ##Ball cluster matching
 median.chains.p <- do.call(function(...) Map(cbind, ...), 
@@ -129,125 +143,101 @@ median.chains.p <- do.call(function(...) Map(cbind, ...),
                            )
 
 
-
 equivalent.clust.ball <- match_Ball(median.chains.p, 
                                     rep(seq_along(estimated.partitions), sapply(estimated.partitions, max)), 
                                     sapply(list.X, nrow))
 
 
-nodes.ball <- as.character(c(1:length(equivalent.clust.Ball)))
+nodes.ball <- as.character(c(1:length(equivalent.clust.ball)))
 edges.ball <- data.frame(from = as.character(rep(seq_along(equivalent.clust.ball), lengths(equivalent.clust.ball))),
                          to = as.character(unlist(equivalent.clust.ball)))
 graph.ball <- graph_from_data_frame(edges.ball, vertices = nodes.ball, directed = FALSE)
 components.class.ball <- components(graph.ball)
 
+matchings.ball <- lapply(c(1:S), function(sh){order(components.class.ball$membership[c(1, head(cumsum(sapply(estimated.partitions, max)), -1) + 1)[sh]:
+                                         cumsum(sapply(estimated.partitions, max))[sh]])})
+
 ###Get final partiton
-estimated.C.ball <- unlist(Map(function(st, en, sh) {
-  components.class.ball$membership[st:en][sh]
-  }, c(1, head(cumsum(sapply(estimated.partitions, max)), -1) + 1), 
-  cumsum(sapply(estimated.partitions, max)), estimated.partitions))
-  
-  
+estimated.C.ball <- foreach(sh = 1:S,.options.RNG=2, .packages = c("Rcpp"), .combine = c)%do%{
+  local.C <- order(matchings.ball[[sh]])[estimated.partitions[[sh]]]
+}
+
+#table(estimated.C.ball, unlist(true.C))
 ############################################################24/08/2026 -- to finish
 #Step 3: VCMC
 
+##select a matching for inference
+matchings.selected <- matchings.ball
+
 ##Define VCMC parameters
 
-epsilon <- 0.1 ##
-I <- n.iter%/%thin                                                                                                                      
-eta  <- c(0.01, rep(0.01, n.clust))                                                                                                    
-alpha <- 1/2                                                                                                                           
-beta <- rep(1/2, 10)                                                                                                                                                                                                                                                        
+epsilon <- 0.1 ##stop criterion
+I <- (n_iter - n_burnin)%/%thin #Number of points in a chain
+batch_size <- 200 #Number of points per size of the stochastic gradient descent (must be smaller than I)
+eta  <- c(0.001, rep(0.001, max(sapply(matchings.selected, length)))) #step size gradient descent (must stay small)                                                                             
+alpha <- prior_param_pi                                                                                                                         
+beta <- rep(prior_param_p, 10)                                                                                                                                                                                                                                                        
+max_iter <- 10 #maximum number of iterations
+n.starting.points <- 50
+
+##Format chains for VCMC 
+cube_pi <- prepare_chain_pi_for_VCMC((n_iter - n_burnin)%/%thin, 1, S, 
+                                          matchings.selected, local_posteriors, 
+                                          estimated.partitions)
 
 
-##Format chains for VCMC
-n.clust.per.shard <- c(length(unique(comp$membership[1:max(S.parts[[1]])])),
-                       length(unique(comp$membership[(max(S.parts[[1]]) + 1):(max(S.parts[[1]]) + max(S.parts[[2]]))])),
-                       length(unique(comp$membership[(max(S.parts[[1]]) + max(S.parts[[2]]) + 1):(max(S.parts[[1]]) + max(S.parts[[2]]) + max(S.parts[[3]]))])),
-                       length(unique(comp$membership[(max(S.parts[[1]]) + max(S.parts[[2]]) + max(S.parts[[3]]) + 1):(max(S.parts[[1]]) + max(S.parts[[2]]) + max(S.parts[[3]]) + max(S.parts[[4]]))]))
-)
-
-cube_pi <- prepare_chain_pi_VCMC()
-
-
-
-list_list_cube_p <- prepare_chain_p_for_VCMC()
+list_list_cube_p <- prepare_chain_p_for_VCMC((n_iter - n_burnin)%/%thin, 1, S, 
+                                              matchings.selected, local_posteriors, 
+                                              estimated.partitions, K_q, prior_param_p)
 
 
 ##Create contingency matrix
-create_contingency_table <- function(list_X){                                                                                          
-  contingency_mat <- data.frame(matrix(c(0,0,0), nrow = 1, ncol = 3))                                                                  
-  for(i in c(1:length(list_X))){                                                                                                         
-    X <- list_X[[i]]                                                                                                                     
-    for(n in c(1:nrow(X))){                                                                                                                
-      var_2_n <- X[n, which(K_q == 2)] - 1                                                                                                 
-      var_3_n <- X[n, which(K_q == 3)] - 1                                                                                                 
-      var_2_n_converted <- paste(var_2_n, collapse = "")                                                                                   
-      var_3_n_converted <- paste(var_3_n, collapse = "")                                                                                   
-      if(nrow(contingency_mat[contingency_mat$X1 == var_2_n_converted & contingency_mat$X2 == var_3_n_converted,]) == 0){                    
-        contingency_mat[nrow(contingency_mat) + 1,] <- c(var_2_n_converted, var_3_n_converted, 1)                                          
-      }                                                                                                                                    
-      else{                                                                                                                                  
-        contingency_mat$X3[contingency_mat$X1 == var_2_n_converted & contingency_mat$X2 == var_3_n_converted] <-                               
-          as.integer(contingency_mat$X3[contingency_mat$X1 == var_2_n_converted & contingency_mat$X2 == var_3_n_converted]) + 1            
-      }                                                                                                                                  
-    }                                                                                                                                  
-  }                                                                                                                                    
-  return(contingency_mat[-1,])                                                                                                       
+
+local.contingency.matrices <- foreach(sh = 1:S,.options.RNG=2, .packages = c("dplyr"))%do%{
+  cont.mat <- data.frame(list.X[[sh]]) %>%
+  count(across(everything()), name = "count")
 }
 
+global.contingency.matrix <- local.contingency.matrices %>%
+  bind_rows() %>%
+  group_by(across(-count)) %>%
+  summarise(count = sum(count), .groups = "drop")
 
-cont <- create_contingency_table(X)  
-
-create_data_for_cpp <- function(contingency_mat, n_var){                                                                               
-  contingency_mat_cpp <- data.frame(matrix(rep(0, nrow(contingency_mat)*(n_var + 1)), nrow = nrow(contingency_mat), ncol = (n_var + 1)))                                                                                                                                                                                                                                                                         
-  for(n in c(1:nrow(contingency_mat))){                                                                                                  
-    vec_2n <- as.integer(strsplit(contingency_mat$X1[n], "")[[1]])                                                                       
-    vec_3n <- as.integer(strsplit(contingency_mat$X2[n], "")[[1]])                                                                       
-    contingency_mat_cpp[n,] <- c(vec_2n, vec_3n, contingency_mat$X3[n])                                                                
-  }                                                                                                                                                                                                                                                                         
-  return(contingency_mat_cpp)                                                                                                        
-}   
-
-cont_cpp <- create_data_for_cpp(cont, 10)                                                                                                                                                                                                                                 
-for(c in c(1:ncol(cont_cpp))){
-  cont_cpp[,c] <- as.numeric(cont_cpp[,c])
-}
-
-#The variable in cont_cpp are not in the same order as in X. They must be reordered                                                  
-#Order of the variables in cont_cpp : les k_2 variables a deux modalites puis les k_3 variables a trois modalite                     
-temp <- cont_cpp                                                                                                                     
-cont_cpp[,2] <- temp[,5]                                                                                                             
-cont_cpp[,3] <- temp[,6]                                                                                                             
-cont_cpp[,4] <- temp[,2]                                                                                                             
-cont_cpp[,5] <- temp[,7]                                                                                                             
-cont_cpp[,6] <- temp[,3]                                                                                                             
-cont_cpp[,7] <- temp[,8]                                                                                                             
-cont_cpp[,8] <- temp[,9]                                                                                                             
-cont_cpp[,9] <- temp[,10]                                                                                                            
-cont_cpp[,10] <- temp[,4]     
+global.contingency.matrix[,-ncol(global.contingency.matrix)] <- global.contingency.matrix[,-ncol(global.contingency.matrix)] - 1
 
 ##draw starting points for VCMC
-M_0 <-matrix(rep(1/S, (n.clust + 1)*S), nrow = S)        
+list.M0.starts <- draw_LHS_starting_points(n.starting.points, S,  
+                                           max(sapply(matchings.selected, length)))     
 
 ##Run VCMC
 
-VI_weights <- variational_algorithm_batch_2_data_rep2(M_0, epsilon, I, cube_pi, list_list_cube_p,                                                                                            
-                                                      eta, n.clust, Q, K_q, alpha, beta, as.matrix(cont_cpp),                                                                                
-                                                      max_iter, I/20,  
-                                                      paste0(path.res.MCMC, "/monitor_algo", as.character(n.simu), ".csv"))$M
+res_VCMC_multiple_sp <- foreach(sp = 1:n.starting.points,.options.RNG=2, .packages = c("Rcpp"))%do%{#%dorng%{
+    sourceCpp("./code_VCMC/Aggregate/VCMC_aggregate.cpp")
+    VCMC_aggregate(list.M0.starts[[sp]], epsilon, I, cube_pi, 
+                               list_list_cube_p, eta,  
+                               max(sapply(matchings.selected, length)), length(K_q), 
+                               K_q, alpha, beta, 
+                               as.matrix(global.contingency.matrix), max_iter, 
+                               batch_size, paste0(path.res.aggregate, 
+                                                  "/monitor_algo.csv"), seed = 1
+                               )
+  
+}
+
+sp_to_keep <- which.max(sapply(res_VCMC_multiple_sp, '[[', 2))
+aggregattion_weights <- res_VCMC_multiple_sp[[sp_to_keep]]$M 
 
 ##Get chain pi
-aggregation_weights_pi <- VI_weights[,1]
-chain.pi <- apply(cube_pi, c(1,2), function(vec){vec %*%aggregation_weights_pi})
+aggregation_weights_pi <- aggregattion_weights[,1]
+chain.pi.final <- apply(cube_pi, c(1,2), function(vec){vec %*%aggregation_weights_pi})
 
 ##Get chain p
-aggregation_weights_p <- t(VI_weights[,-1])
+aggregation_weights_p <- t(aggregattion_weights[,-1])
 
 list_chain_p_it <- lapply(list_list_cube_p, function(l_it){
   lapply(l_it, function(l){apply(sweep(l, MARGIN = c(2, 3), STATS = aggregation_weights_p, FUN = "*"),c(1,2), sum)})})
 
 
-chain.p <- lapply(transpose(list_chain_p_it), function(x) {
+chain.p.final <- lapply(t(list_chain_p_it), function(x) {
   simplify2array(x)
 })
