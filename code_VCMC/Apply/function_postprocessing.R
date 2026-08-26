@@ -1,4 +1,4 @@
-identify.partition.opt <- function(sim_mat, C_max){
+identify_partition_opt <- function(sim_mat, C_max){
   sil <- rep(0, C_max)
   for(k in c(2:C_max)){
     print(k)
@@ -26,7 +26,7 @@ check_all_modalities <- function(K.q, chain.p, X){
   return(chain.p)
 }
 
-post.process.chain.p <- function(K.q, n.iter, n.burnin, step , partition, res, X){
+post_process_chain.p <- function(K.q, n.iter, n.burnin, step , partition, res, X){
   list.p.post.processed <- list() 
   index <- 1
   Q <- length(res) - 2
