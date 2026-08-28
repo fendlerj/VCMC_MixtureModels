@@ -96,7 +96,7 @@ K_q <- apply(sapply(list_X, function(df){apply(df, 2, max)}), 1, max)#identify t
 chains_p_postprocessed <- foreach(sh = 1:S,.options.RNG=2, .packages = c("Rcpp"))%do%{#%dorng%{
   source("./code_VCMC/Apply/function_postprocessing.R")
   chain_p_pp <- check_all_modalities(K_q, 
-                                     post_process_chain.p(K_q, (n_iter - n_burnin)%/%thin, 
+                                     post_process_chain_p(K_q, (n_iter - n_burnin)%/%thin, 
                                                           0, 1, local_partitions[[sh]], 
                                                           local_posteriors[[sh]]$Chain1, 
                                                           list_X[[sh]]),

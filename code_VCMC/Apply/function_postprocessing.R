@@ -26,7 +26,7 @@ check_all_modalities <- function(K.q, chain.p, X){
   return(chain.p)
 }
 
-post_process_chain.p <- function(K.q, n.iter, n.burnin, step , partition, res, X){
+post_process_chain_p <- function(K.q, n.iter, n.burnin, step , partition, res, X){
   list.p.post.processed <- list() 
   index <- 1
   Q <- length(res) - 2
